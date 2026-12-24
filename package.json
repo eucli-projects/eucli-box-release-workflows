@@ -1,0 +1,13 @@
+{
+  "name": "@eucli-projects/eucli-box-release-workflows",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Layer-2 Eucli Box domain release workflows for AI tools, system plugins, and provider plugins.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
