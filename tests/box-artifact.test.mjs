@@ -458,6 +458,7 @@ test('runBoxArtifactRelease wires aggregate-history index with scopeFields { kin
     let requestedPath = '';
     let requestedBranch = '';
     let writtenContent = '';
+    const uploadedAssets = new Map();
     const existingIndexDoc = {
       schemaVersion: 2,
       updatedAt: '2026-12-01T00:00:00.000Z',
@@ -480,7 +481,7 @@ test('runBoxArtifactRelease wires aggregate-history index with scopeFields { kin
         requestedBranch = branch;
         return {
           sha: '0'.repeat(40),
-          content: JSON.stringify(existingIndexDoc),
+          content: writtenContent || JSON.stringify(existingIndexDoc),
         };
       },
       async getReleaseByTag() {
@@ -493,12 +494,41 @@ test('runBoxArtifactRelease wires aggregate-history index with scopeFields { kin
           upload_url: 'https://uploads.github.com/test{?name,label}',
         };
       },
-      async uploadReleaseAsset() {
+      async uploadReleaseAsset(_release, { fileName, filePath, sizeBytes }) {
+        uploadedAssets.set(fileName, sizeBytes ?? fs.statSync(filePath).size);
         return { id: 99 };
       },
       async putRepoFile(_repo, _file, _branch, _msg, content) {
         writtenContent = content;
         return 'https://github.com/eucli-projects/eucli-box-series-release/commit/123456';
+      },
+      async listReleases() {
+        return [];
+      },
+      async listTags() {
+        return [];
+      },
+      async probeAssetUrl(downloadUrl) {
+        const assetName = decodeURIComponent(new URL(downloadUrl).pathname.split('/').pop() || '');
+        const contentLength = uploadedAssets.get(assetName);
+        if (contentLength === undefined) {
+          return {
+            url: downloadUrl,
+            finalUrl: downloadUrl,
+            status: 404,
+            ok: false,
+            method: 'HEAD',
+            contentLength: null,
+          };
+        }
+        return {
+          url: downloadUrl,
+          finalUrl: downloadUrl,
+          status: 200,
+          ok: true,
+          method: 'HEAD',
+          contentLength,
+        };
       },
     };
 
@@ -544,6 +574,9 @@ test('runBoxArtifactRelease wires aggregate-history index with scopeFields { kin
     );
 
     assert.equal(liveResult.dryRun, false);
+    if (liveResult.remoteVerification) {
+      assert.equal(liveResult.remoteVerification.ok, true);
+    }
     const updatedIndex = JSON.parse(writtenContent);
     assert.equal(updatedIndex.artifacts.length, 2);
     const toolArtifact = updatedIndex.artifacts.find((a) => a.kind === 'tool' && a.id === 'demo_tool');
